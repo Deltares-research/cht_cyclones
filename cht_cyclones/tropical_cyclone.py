@@ -24,6 +24,7 @@ import toml
 
 from cht_cyclones.ensemble import TropicalCycloneEnsemble
 from cht_cyclones.fit_holland_2010 import fit_wind_field_holland2010
+from cht_cyclones.rainfall import rainfall_profile
 from cht_cyclones.spiderweb import TropicalCycloneSpiderweb
 from cht_cyclones.track import TropicalCycloneTrack
 from cht_cyclones.wind_profiles import holland2010
@@ -413,22 +414,22 @@ class TropicalCyclone:
 
             # Rainfall (if required)
             if self.config["include_rainfall"]:
-                # Add rainfall
-                if self.config["rainfall_relationship"] == "ipet":
-                    # IPET is a simple rainfall model relating pressure to rainfall rate
-                    pdef = (
-                        self.config["background_pressure"] * 100 - air_pressure[0, 0]
-                    ) / 100  # % hPa to Pa
-                    pdef = max(pdef, 0.0)
-                    for ip in range(len(r)):
-                        if r[ip] < rmax:
-                            precipitation[ip, :] = 1.14 + (0.12 * pdef)
-                        else:
-                            precipitation[ip, :] = (1.14 + (0.12 * pdef)) * np.exp(
-                                -0.3 * ((r[ip] - rmax) / rmax)
-                            )
-                # More options to be added later
-                # Bader, Bacla, etc.
+                # Axisymmetric rain rate profile (mm/h), see rainfall.py.
+                # IPET uses the pressure deficit at the innermost radius (hPa),
+                # R-CLIPER the 1-minute maximum wind in knots (vmax is the
+                # 10-minute wind in m/s here).
+                pdef = (
+                    self.config["background_pressure"] * 100 - air_pressure[0, 0]
+                ) / 100
+                vmax_kts = vmax / knots_to_ms / self.config["wind_conversion_factor"]
+                profile = rainfall_profile(
+                    self.config["rainfall_relationship"],
+                    r,
+                    rmax=rmax,
+                    dp=pdef,
+                    vmax_kts=vmax_kts,
+                )
+                precipitation[:, :] = profile[:, np.newaxis]
 
             # Update data in spiderweb array
             self.spiderweb.ds["wind_x"].values[it, :, :] = wind_x

@@ -25,7 +25,6 @@ dependencies = [
     "shapely",
     "xarray",
     "pyproj",
-    "fiona",
     "toml",
     "boto3",
     "requests",
